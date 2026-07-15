@@ -91,7 +91,8 @@ public:
     void bindLayout(VkPipelineLayout layout) noexcept;
 
     // Creates a new pipeline if necessary and binds it using vkCmdBindPipeline.
-    void bindPipeline(VulkanCommandBuffer* commands);
+    // Returns false without recording a bind if pipeline creation failed.
+    [[nodiscard]] bool bindPipeline(VulkanCommandBuffer* commands);
 
     // Each of the following methods are fast and do not make Vulkan calls.
     void bindProgram(fvkmemory::resource_ptr<VulkanProgram> program) noexcept;

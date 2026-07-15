@@ -126,7 +126,8 @@ private:
 
 private:
     void collectGarbage();
-    void bindPipelineImpl(PipelineState const& pipelineState, VkPipelineLayout pipelineLayout,
+    [[nodiscard]] bool bindPipelineImpl(
+            PipelineState const& pipelineState, VkPipelineLayout pipelineLayout,
             fvkutils::DescriptorSetMask descriptorSetMask);
 
     // Flush the current command buffer and reset the pipeline state.
@@ -187,6 +188,7 @@ private:
         // For push commiting dynamic ubos in draw()
         VkPipelineLayout pipelineLayout = VK_NULL_HANDLE;
         fvkutils::DescriptorSetMask descriptorSetMask = {};
+        bool pipelineValid = false;
 
         std::pair<bool, BindInDrawBundle> bindInDraw = {false, {}};
     } mPipelineState = {};

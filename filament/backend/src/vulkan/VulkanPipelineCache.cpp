@@ -87,24 +87,27 @@ VulkanPipelineCache::PipelineCacheEntry* VulkanPipelineCache::getOrCreatePipelin
         pipeline.lastUsed = mCurrentTime;
         return &pipeline;
     }
-    auto ret = createPipeline();
+    auto* const ret = createPipeline();
+    if (UTILS_UNLIKELY(ret == nullptr)) {
+        return nullptr;
+    }
     ret->lastUsed = mCurrentTime;
     return ret;
 }
 
-void VulkanPipelineCache::bindPipeline(VulkanCommandBuffer* commands) {
+bool VulkanPipelineCache::bindPipeline(VulkanCommandBuffer* commands) {
     VkCommandBuffer const cmdbuffer = commands->buffer();
-    PipelineCacheEntry* cacheEntry = getOrCreatePipeline();
-
-    // If an error occurred, allow higher levels to handle it gracefully.
-    assert_invariant(cacheEntry != nullptr && "Failed to create/find pipeline");
-
+    PipelineCacheEntry* const cacheEntry = getOrCreatePipeline();
+    if (UTILS_UNLIKELY(cacheEntry == nullptr)) {
+        return false;
+    }
 
     static PipelineEqual equal;
     if (!equal(mBoundPipeline, mPipelineRequirements)) {
-        mBoundPipeline = mPipelineRequirements;
         vkCmdBindPipeline(cmdbuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, cacheEntry->handle);
+        mBoundPipeline = mPipelineRequirements;
     }
+    return true;
 }
 
 VulkanPipelineCache::PipelineCacheEntry* VulkanPipelineCache::createPipeline() noexcept {
@@ -272,6 +275,7 @@ VulkanPipelineCache::PipelineCacheEntry* VulkanPipelineCache::createPipeline() n
     }
 #endif
     PipelineCacheEntry cacheEntry = {
+        .handle = VK_NULL_HANDLE,
         .lastUsed = mCurrentTime,
     };
     VkResult error = vkCreateGraphicsPipelines(mDevice, mPipelineCache, 1, &pipelineCreateInfo,
@@ -286,7 +290,6 @@ VulkanPipelineCache::PipelineCacheEntry* VulkanPipelineCache::createPipeline() n
     }
 #endif
 
-    assert_invariant(error == VK_SUCCESS);
     if (error != VK_SUCCESS) {
         FVK_LOGE << "vkCreateGraphicsPipelines error " << error;
         return nullptr;

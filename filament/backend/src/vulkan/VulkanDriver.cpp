@@ -2188,10 +2188,11 @@ void VulkanDriver::bindPipeline(PipelineState const& pipelineState) {
             });
     auto program = resource_ptr<VulkanProgram>::cast(&mResourceManager, pipelineState.program);
     auto pipelineLayout = mPipelineLayoutCache.getLayout(vkLayouts, program);
-    bindPipelineImpl(pipelineState, pipelineLayout, descriptorSetMask);
+    mPipelineState.pipelineValid =
+            bindPipelineImpl(pipelineState, pipelineLayout, descriptorSetMask);
 }
 
-void VulkanDriver::bindPipelineImpl(PipelineState const& pipelineState,
+bool VulkanDriver::bindPipelineImpl(PipelineState const& pipelineState,
         VkPipelineLayout pipelineLayout, fvkutils::DescriptorSetMask descriptorSetMask) {
     FVK_SYSTRACE_SCOPE();
     auto commands = mCurrentRenderPass.commandBuffer;
@@ -2250,7 +2251,7 @@ void VulkanDriver::bindPipelineImpl(PipelineState const& pipelineState,
     mPipelineState.descriptorSetMask = descriptorSetMask;
 
     mPipelineCache.bindLayout(pipelineLayout);
-    mPipelineCache.bindPipeline(mCurrentRenderPass.commandBuffer);
+    return mPipelineCache.bindPipeline(mCurrentRenderPass.commandBuffer);
 }
 
 void VulkanDriver::bindRenderPrimitive(Handle<HwRenderPrimitive> rph) {
@@ -2328,10 +2329,17 @@ void VulkanDriver::draw2(uint32_t indexOffset, uint32_t indexCount, uint32_t ins
                 resource_ptr<VulkanProgram>::cast(&mResourceManager, bundle.pipelineState.program);
         VkPipelineLayout const pipelineLayout = mPipelineLayoutCache.getLayout(vklayouts, program);
         if (pipelineLayout != mPipelineState.pipelineLayout) {
-            bindPipelineImpl(bundle.pipelineState, pipelineLayout, bundle.descriptorSetMask);
+            mPipelineState.pipelineValid =
+                    bindPipelineImpl(bundle.pipelineState, pipelineLayout,
+                            bundle.descriptorSetMask);
         }
         mPipelineState.bindInDraw.first = false;
     }
+
+    if (UTILS_UNLIKELY(!mPipelineState.pipelineValid)) {
+        return;
+    }
+
     mDescriptorSetCache.commit(mCurrentRenderPass.commandBuffer, mPipelineState.pipelineLayout,
             setsWithExternalSamplers, mPipelineState.descriptorSetMask);
 
